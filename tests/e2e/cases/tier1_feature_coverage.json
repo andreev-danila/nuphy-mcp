@@ -1,0 +1,4436 @@
+{
+  "tier": 1,
+  "name": "feature_coverage",
+  "description": "Tier 1 isolated feature coverage across all 10 feature areas (59 cases).",
+  "cases": [
+    {
+      "id": "T1-CLI-01",
+      "feature_area": "FA-01",
+      "description": "Top-level --help and --version CLI contract",
+      "type": "cli",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "commands": [
+        {
+          "name": "help",
+          "args": [
+            "--help"
+          ],
+          "assert_common": [
+            {
+              "exit_code": 0
+            },
+            {
+              "path": "stdout",
+              "contains_all": [
+                "probe",
+                "serve"
+              ]
+            },
+            {
+              "path": "stderr",
+              "equals": ""
+            }
+          ]
+        },
+        {
+          "name": "version",
+          "args": [
+            "--version"
+          ],
+          "assert_common": [
+            {
+              "exit_code": 0
+            },
+            {
+              "path": "stdout",
+              "regex": "nuphy-mcp\\s+0\\.1\\.0"
+            },
+            {
+              "path": "stderr",
+              "equals": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-CLI-02",
+      "feature_area": "FA-01",
+      "description": "serve --help documents --mock and --backup-dir flags",
+      "type": "cli",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "args": [
+        "serve",
+        "--help"
+      ],
+      "assert_common": [
+        {
+          "exit_code": 0
+        },
+        {
+          "path": "stdout",
+          "contains_all": [
+            "--mock",
+            "--backup-dir"
+          ]
+        },
+        {
+          "path": "stderr",
+          "equals": ""
+        }
+      ]
+    },
+    {
+      "id": "T1-CLI-03",
+      "feature_area": "FA-01",
+      "description": "probe --help documents --json flag without touching USB HID",
+      "type": "cli",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "args": [
+        "probe",
+        "--help"
+      ],
+      "assert_common": [
+        {
+          "exit_code": 0
+        },
+        {
+          "path": "stdout",
+          "contains": "--json"
+        },
+        {
+          "path": "stderr",
+          "equals": ""
+        }
+      ]
+    },
+    {
+      "id": "T1-CLI-04",
+      "feature_area": "FA-01",
+      "description": "--backup-dir CLI override writes backups strictly inside isolated dir",
+      "type": "mcp_session",
+      "modes": [
+        "mock"
+      ],
+      "steps": [
+        {
+          "name": "mutate_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 10
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "backup_count_delta": 1
+            },
+            {
+              "no_temp_files_in_backup_dir": true
+            }
+          ]
+        },
+        {
+          "name": "verify_backup_dir",
+          "method": "tools/call",
+          "params": {
+            "name": "list_backups",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.backup_dir",
+              "contains": "${backup_dir}"
+            },
+            {
+              "path": "tool_json.backups",
+              "len_eq": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-CLI-05",
+      "feature_area": "FA-01",
+      "description": "NUPHY_MCP_BACKUP_DIR env override isolates backups when --backup-dir omitted",
+      "type": "mcp_session",
+      "modes": [
+        "mock"
+      ],
+      "backup_dir_mode": "omit",
+      "env": {
+        "NUPHY_MCP_BACKUP_DIR": "${backup_dir}"
+      },
+      "steps": [
+        {
+          "name": "mutate_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 11
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "backup_count_delta": 1
+            }
+          ]
+        },
+        {
+          "name": "verify_env_backup_dir",
+          "method": "tools/call",
+          "params": {
+            "name": "list_backups",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.backup_dir",
+              "contains": "${backup_dir}"
+            },
+            {
+              "path": "tool_json.backups",
+              "len_eq": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-MCP-01",
+      "feature_area": "FA-02",
+      "description": "Standard MCP initialize + notifications/initialized handshake",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "auto_initialize": false,
+      "steps": [
+        {
+          "name": "initialize",
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "nuphy-e2e",
+              "version": "1.0.0"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "stdout_pure": true
+            },
+            {
+              "path": "result.protocolVersion",
+              "type_is": "string"
+            },
+            {
+              "path": "result.serverInfo.name",
+              "equals": "nuphy-mcp"
+            },
+            {
+              "path": "result.capabilities.tools",
+              "type_is": "dict"
+            },
+            {
+              "path": "result.capabilities.resources",
+              "type_is": "dict"
+            }
+          ]
+        },
+        {
+          "name": "initialized_notification",
+          "notification": true,
+          "method": "notifications/initialized",
+          "assert_common": [
+            {
+              "stdout_pure": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-MCP-02",
+      "feature_area": "FA-02",
+      "description": "tools/list exposes all 15 typed MCP tools with JSON Schema inputSchema",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "list_tools",
+          "method": "tools/list",
+          "params": {},
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "result.tools",
+              "len_eq": 15
+            },
+            {
+              "path": "result.tools[*].name",
+              "contains_all": [
+                "get_device_state",
+                "get_keymap",
+                "update_keymap",
+                "reset_keymap_layer",
+                "get_lighting",
+                "set_lighting",
+                "set_per_key_rgb",
+                "restore_lighting",
+                "get_settings",
+                "update_settings",
+                "list_macros",
+                "upsert_macro",
+                "delete_macro",
+                "list_backups",
+                "restore_backup"
+              ]
+            },
+            {
+              "path": "result.tools[0].description",
+              "type_is": "string"
+            },
+            {
+              "path": "result.tools[0].inputSchema.type",
+              "equals": "object"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-MCP-03",
+      "feature_area": "FA-02",
+      "description": "resources/list exposes all 9 nuphy:// URIs",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "list_resources",
+          "method": "resources/list",
+          "params": {},
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "result.resources",
+              "len_eq": 9
+            },
+            {
+              "path": "result.resources[*].uri",
+              "contains_all": [
+                "nuphy://device/info",
+                "nuphy://keymap/current",
+                "nuphy://lighting/current",
+                "nuphy://settings/current",
+                "nuphy://macros/current",
+                "nuphy://reference/keycodes",
+                "nuphy://reference/positions",
+                "nuphy://reference/effects",
+                "nuphy://backups/index"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-MCP-04",
+      "feature_area": "FA-02",
+      "description": "Stdout JSON-RPC purity preserved under RUST_LOG=debug",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "env": {
+        "RUST_LOG": "debug"
+      },
+      "steps": [
+        {
+          "name": "read_device_state",
+          "method": "tools/call",
+          "params": {
+            "name": "get_device_state",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "stdout_pure": true
+            }
+          ]
+        },
+        {
+          "name": "dry_run_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 15,
+              "dry_run": true
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "stdout_pure": true
+            },
+            {
+              "backup_count_delta": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-MCP-05",
+      "feature_area": "FA-02",
+      "description": "Clean EOF shutdown when client closes stdin",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "close_stdin_eof",
+          "action": "close_stdin",
+          "timeout": 2.0,
+          "assert_common": [
+            {
+              "exit_code": 0
+            },
+            {
+              "stdout_pure": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-MCP-06",
+      "feature_area": "FA-02",
+      "description": "Concurrent pipelined requests return distinct matching IDs without interleaving",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "pipeline_three_reads",
+          "pipeline": [
+            {
+              "method": "tools/call",
+              "params": {
+                "name": "get_device_state",
+                "arguments": {}
+              }
+            },
+            {
+              "method": "tools/call",
+              "params": {
+                "name": "get_lighting",
+                "arguments": {}
+              }
+            },
+            {
+              "method": "tools/call",
+              "params": {
+                "name": "get_settings",
+                "arguments": {}
+              }
+            }
+          ],
+          "assert_common": [
+            {
+              "stdout_pure": true
+            },
+            {
+              "path": "pipeline",
+              "len_eq": 3
+            },
+            {
+              "path": "pipeline[0].tool_json.device.firmware_version",
+              "type_is": "string"
+            },
+            {
+              "path": "pipeline[1].tool_json.main.brightness",
+              "in_range": [
+                0,
+                100
+              ]
+            },
+            {
+              "path": "pipeline[2].tool_json.level1_minutes",
+              "in_range": [
+                5,
+                127
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-RES-01",
+      "feature_area": "FA-03",
+      "description": "Read resource nuphy://device/info",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "read_device_info",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://device/info"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "result.contents[0].uri",
+              "equals": "nuphy://device/info"
+            },
+            {
+              "path": "resource_json.connected",
+              "equals": true
+            },
+            {
+              "path": "resource_json.firmware_version",
+              "type_is": "string"
+            },
+            {
+              "path": "resource_json.os_mode",
+              "type_is": "string"
+            },
+            {
+              "path": "resource_json.matrix.rows",
+              "equals": 6
+            },
+            {
+              "path": "resource_json.matrix.cols",
+              "equals": 16
+            },
+            {
+              "path": "resource_json.capabilities.light_state_len",
+              "in_range": [
+                17,
+                22
+              ]
+            }
+          ],
+          "assert_mock": [
+            {
+              "path": "resource_json.firmware_version",
+              "equals": "2.0.0.7"
+            },
+            {
+              "path": "resource_json.os_mode",
+              "equals": "mac"
+            },
+            {
+              "path": "resource_json.matrix.layer_count",
+              "equals": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-RES-02",
+      "feature_area": "FA-03",
+      "description": "Read resource nuphy://keymap/current",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "read_keymap_current",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://keymap/current"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "result.contents[0].uri",
+              "equals": "nuphy://keymap/current"
+            },
+            {
+              "path": "resource_json.os_mode",
+              "type_is": "string"
+            },
+            {
+              "path": "resource_json.layers",
+              "contains_all": [
+                "mac.base",
+                "mac.fn",
+                "mac.fn2",
+                "mac.fn3",
+                "windows.base"
+              ]
+            },
+            {
+              "path": "resource_json.knob",
+              "contains_all": [
+                "cw",
+                "ccw",
+                "press"
+              ]
+            },
+            {
+              "path": "resource_json.modified_vs_default",
+              "type_is": "list"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-RES-03",
+      "feature_area": "FA-03",
+      "description": "Read resource nuphy://lighting/current",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "read_lighting_current",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://lighting/current"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "result.contents[0].uri",
+              "equals": "nuphy://lighting/current"
+            },
+            {
+              "path": "resource_json.main.brightness",
+              "in_range": [
+                0,
+                100
+              ]
+            },
+            {
+              "path": "resource_json.main.color",
+              "regex": "^#[0-9a-fA-F]{6}$"
+            },
+            {
+              "path": "resource_json.side.brightness",
+              "in_range": [
+                0,
+                100
+              ]
+            },
+            {
+              "path": "resource_json.side.color",
+              "regex": "^#[0-9a-fA-F]{6}$"
+            }
+          ],
+          "assert_mock": [
+            {
+              "path": "resource_json.byte_len",
+              "equals": 22
+            },
+            {
+              "path": "resource_json.decorative",
+              "type_is": "dict"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-RES-04",
+      "feature_area": "FA-03",
+      "description": "Read resource nuphy://settings/current",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "read_settings_current",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://settings/current"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "result.contents[0].uri",
+              "equals": "nuphy://settings/current"
+            },
+            {
+              "path": "resource_json.auto_sleep",
+              "type_is": "bool"
+            },
+            {
+              "path": "resource_json.level1_minutes",
+              "in_range": [
+                5,
+                127
+              ]
+            },
+            {
+              "path": "resource_json.level2_minutes",
+              "in_range": [
+                5,
+                127
+              ]
+            },
+            {
+              "path": "resource_json.accessory",
+              "regex": "^(knob|button)$"
+            }
+          ],
+          "assert_mock": [
+            {
+              "path": "resource_json.accessory",
+              "equals": "knob"
+            },
+            {
+              "path": "resource_json.reserved_byte",
+              "equals": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-RES-05",
+      "feature_area": "FA-03",
+      "description": "Read resource nuphy://macros/current",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "read_macros_current",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://macros/current"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "result.contents[0].uri",
+              "equals": "nuphy://macros/current"
+            },
+            {
+              "path": "resource_json.max_slots",
+              "equals": 32
+            },
+            {
+              "path": "resource_json.max_actions",
+              "equals": 496
+            },
+            {
+              "path": "resource_json.free_actions",
+              "in_range": [
+                0,
+                496
+              ]
+            },
+            {
+              "path": "resource_json.macros",
+              "type_is": "list"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-RES-06",
+      "feature_area": "FA-03",
+      "description": "Read resource nuphy://reference/keycodes",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "read_reference_keycodes",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://reference/keycodes"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "result.contents[0].uri",
+              "equals": "nuphy://reference/keycodes"
+            },
+            {
+              "path": "resource_json.keycodes[*].name",
+              "contains_all": [
+                "A",
+                "ESC",
+                "CAPS",
+                "LCTRL",
+                "MUTE",
+                "MO(1)",
+                "MACRO(0)"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-RES-07",
+      "feature_area": "FA-03",
+      "description": "Read resource nuphy://reference/positions",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "read_reference_positions",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://reference/positions"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "result.contents[0].uri",
+              "equals": "nuphy://reference/positions"
+            },
+            {
+              "path": "resource_json.rows",
+              "equals": 6
+            },
+            {
+              "path": "resource_json.cols",
+              "equals": 16
+            },
+            {
+              "path": "resource_json.keys",
+              "len_gte": 84
+            },
+            {
+              "path": "resource_json.extras[*].name",
+              "contains_all": [
+                "KNOB_CW",
+                "KNOB_CCW"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-RES-08",
+      "feature_area": "FA-03",
+      "description": "Read resource nuphy://reference/effects",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "read_reference_effects",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://reference/effects"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "result.contents[0].uri",
+              "equals": "nuphy://reference/effects"
+            },
+            {
+              "path": "resource_json.main_effects",
+              "len_gte": 1
+            },
+            {
+              "path": "resource_json.side_effects",
+              "len_gte": 1
+            },
+            {
+              "path": "resource_json.bounds.brightness",
+              "equals": [
+                0,
+                100
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-RES-09",
+      "feature_area": "FA-03",
+      "description": "Read resource nuphy://backups/index before and after a write",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "save": {
+            "orig_l1": "tool_json.level1_minutes"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "read_empty_index",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://backups/index"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "resource_json.backups",
+              "len_eq": 0
+            }
+          ]
+        },
+        {
+          "name": "apply_settings_change",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 19
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "backup_count_delta": 1
+            }
+          ]
+        },
+        {
+          "name": "read_populated_index",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://backups/index"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "resource_json.backups",
+              "len_eq": 1
+            },
+            {
+              "path": "resource_json.backups[0].backup_id",
+              "equals": "${bak_id}"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_settings",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-DEV-01",
+      "feature_area": "FA-04",
+      "description": "get_device_state happy path returns complete snapshot",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "get_device_state",
+          "method": "tools/call",
+          "params": {
+            "name": "get_device_state",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.device.firmware_version",
+              "type_is": "string"
+            },
+            {
+              "path": "tool_json.settings.level1_minutes",
+              "in_range": [
+                5,
+                127
+              ]
+            },
+            {
+              "path": "tool_json.lighting.main.brightness",
+              "in_range": [
+                0,
+                100
+              ]
+            },
+            {
+              "path": "tool_json.modified_key_count",
+              "gte": 0
+            },
+            {
+              "path": "tool_json.active_macro_count",
+              "gte": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-DEV-02",
+      "feature_area": "FA-04",
+      "description": "Device capabilities consistent between get_device_state and nuphy://device/info",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "read_resource",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://device/info"
+          },
+          "save": {
+            "res_fw": "resource_json.firmware_version",
+            "res_caps": "resource_json.capabilities"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            }
+          ]
+        },
+        {
+          "name": "read_tool",
+          "method": "tools/call",
+          "params": {
+            "name": "get_device_state",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.device.firmware_version",
+              "equals": "${res_fw}"
+            },
+            {
+              "path": "tool_json.device.capabilities",
+              "equals": "${res_caps}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-DEV-03",
+      "feature_area": "FA-04",
+      "description": "Matrix geometry matches nuphy://reference/positions",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "read_positions",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://reference/positions"
+          },
+          "save": {
+            "pos_rows": "resource_json.rows",
+            "pos_cols": "resource_json.cols"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            }
+          ]
+        },
+        {
+          "name": "check_geometry",
+          "method": "tools/call",
+          "params": {
+            "name": "get_device_state",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.device.matrix.rows",
+              "equals": "${pos_rows}"
+            },
+            {
+              "path": "tool_json.device.matrix.cols",
+              "equals": "${pos_cols}"
+            },
+            {
+              "path": "tool_json.device.matrix.extra_entries",
+              "equals": 2
+            },
+            {
+              "path": "tool_json.device.matrix.layer_count",
+              "equals": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-DEV-04",
+      "feature_area": "FA-04",
+      "description": "Active OS mode maps consistently to lighting profile_handle",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "check_os_handle",
+          "method": "tools/call",
+          "params": {
+            "name": "get_device_state",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "when": {
+                "path": "tool_json.device.os_mode",
+                "equals": "mac"
+              },
+              "path": "tool_json.lighting.profile_handle",
+              "equals": 0
+            },
+            {
+              "when": {
+                "path": "tool_json.device.os_mode",
+                "equals": "windows"
+              },
+              "path": "tool_json.lighting.profile_handle",
+              "equals": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-DEV-05",
+      "feature_area": "FA-04",
+      "description": "get_device_state reflects updated settings immediately after mutation",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "mutate_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 18
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_snapshot",
+          "method": "tools/call",
+          "params": {
+            "name": "get_device_state",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.settings.level1_minutes",
+              "equals": 18
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_settings",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-KEY-01",
+      "feature_area": "FA-05",
+      "description": "get_keymap single layer mac.base returns ANSI keys and knob bindings",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "get_mac_base",
+          "method": "tools/call",
+          "params": {
+            "name": "get_keymap",
+            "arguments": {
+              "layer": "mac.base"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.keys",
+              "len_gte": 84
+            },
+            {
+              "path": "tool_json.keys",
+              "contains_all": [
+                "CAPS",
+                "ESC"
+              ]
+            },
+            {
+              "path": "tool_json.knob",
+              "contains_all": [
+                "cw",
+                "ccw",
+                "press"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-KEY-02",
+      "feature_area": "FA-05",
+      "description": "get_keymap changed_only returns delta vs factory defaults",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "get_changed_only",
+          "method": "tools/call",
+          "params": {
+            "name": "get_keymap",
+            "arguments": {
+              "changed_only": true
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.changes",
+              "type_is": "list"
+            }
+          ],
+          "assert_mock": [
+            {
+              "path": "tool_json.changes",
+              "len_eq": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-KEY-03",
+      "feature_area": "FA-05",
+      "description": "update_keymap single key remap on mac.fn3 + read-back + restore",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "remap_f12",
+          "method": "tools/call",
+          "params": {
+            "name": "update_keymap",
+            "arguments": {
+              "changes": [
+                {
+                  "layer": "mac.fn3",
+                  "key": "F12",
+                  "action": "MUTE"
+                }
+              ],
+              "dry_run": false
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            },
+            {
+              "path": "tool_json.backup_id",
+              "type_is": "string"
+            },
+            {
+              "path": "tool_json.diff",
+              "len_eq": 1
+            }
+          ]
+        },
+        {
+          "name": "verify_readback",
+          "method": "tools/call",
+          "params": {
+            "name": "get_keymap",
+            "arguments": {
+              "layer": "mac.fn3"
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.keys.F12",
+              "equals": "MUTE"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_keymap",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-KEY-04",
+      "feature_area": "FA-05",
+      "description": "update_keymap batch remap with knob bindings",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "batch_remap_with_knob",
+          "method": "tools/call",
+          "params": {
+            "name": "update_keymap",
+            "arguments": {
+              "changes": [
+                {
+                  "layer": "mac.fn3",
+                  "key": "F11",
+                  "action": "VOL_DOWN"
+                },
+                {
+                  "layer": "mac.fn3",
+                  "key": "KNOB_CW",
+                  "action": "VOL_UP"
+                },
+                {
+                  "layer": "mac.fn3",
+                  "key": "KNOB_CCW",
+                  "action": "VOL_DOWN"
+                },
+                {
+                  "layer": "mac.fn3",
+                  "key": "KNOB",
+                  "action": "MUTE"
+                }
+              ],
+              "dry_run": false
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            },
+            {
+              "backup_count_delta": 1
+            }
+          ]
+        },
+        {
+          "name": "verify_knob_and_key",
+          "method": "tools/call",
+          "params": {
+            "name": "get_keymap",
+            "arguments": {
+              "layer": "mac.fn3"
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.keys.F11",
+              "equals": "VOL_DOWN"
+            },
+            {
+              "path": "tool_json.knob.cw",
+              "equals": "VOL_UP"
+            },
+            {
+              "path": "tool_json.knob.ccw",
+              "equals": "VOL_DOWN"
+            },
+            {
+              "path": "tool_json.knob.press",
+              "equals": "MUTE"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_keymap",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-KEY-05",
+      "feature_area": "FA-05",
+      "description": "update_keymap MO(2) momentary layer action",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "remap_mo2",
+          "method": "tools/call",
+          "params": {
+            "name": "update_keymap",
+            "arguments": {
+              "changes": [
+                {
+                  "layer": "mac.fn3",
+                  "key": "RCTRL",
+                  "action": "MO(2)"
+                }
+              ],
+              "dry_run": false
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_mo2",
+          "method": "tools/call",
+          "params": {
+            "name": "get_keymap",
+            "arguments": {
+              "layer": "mac.fn3"
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.keys.RCTRL",
+              "equals": "MO(2)"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_keymap",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-KEY-06",
+      "feature_area": "FA-05",
+      "description": "reset_keymap_layer with confirm: true resets layer to factory defaults",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "seed_remap",
+          "method": "tools/call",
+          "params": {
+            "name": "update_keymap",
+            "arguments": {
+              "changes": [
+                {
+                  "layer": "mac.fn3",
+                  "key": "F12",
+                  "action": "MUTE"
+                }
+              ],
+              "dry_run": false
+            }
+          },
+          "save": {
+            "orig_bak": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "reset_layer",
+          "method": "tools/call",
+          "params": {
+            "name": "reset_keymap_layer",
+            "arguments": {
+              "target": "mac.fn3",
+              "confirm": true,
+              "dry_run": false
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            },
+            {
+              "path": "tool_json.backup_id",
+              "type_is": "string"
+            }
+          ]
+        },
+        {
+          "name": "verify_reset",
+          "method": "tools/call",
+          "params": {
+            "name": "get_keymap",
+            "arguments": {
+              "layer": "mac.fn3"
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.keys.F12",
+              "not_equals": "MUTE"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_pre_test",
+          "when": {
+            "path": "$orig_bak",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${orig_bak}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-LGT-01",
+      "feature_area": "FA-06",
+      "description": "get_lighting happy path returns main, side, and 22B metadata on 2.0.0.7",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "get_lighting",
+          "method": "tools/call",
+          "params": {
+            "name": "get_lighting",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.main.effect",
+              "type_is": "string"
+            },
+            {
+              "path": "tool_json.main.brightness",
+              "in_range": [
+                0,
+                100
+              ]
+            },
+            {
+              "path": "tool_json.main.color",
+              "regex": "^#[0-9a-fA-F]{6}$"
+            },
+            {
+              "path": "tool_json.side.effect",
+              "type_is": "string"
+            },
+            {
+              "path": "tool_json.side.brightness",
+              "in_range": [
+                0,
+                100
+              ]
+            },
+            {
+              "path": "tool_json.side.color",
+              "regex": "^#[0-9a-fA-F]{6}$"
+            }
+          ],
+          "assert_mock": [
+            {
+              "path": "tool_json.byte_len",
+              "equals": 22
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-LGT-02",
+      "feature_area": "FA-06",
+      "description": "set_lighting side channel only preserves main channel",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_lighting",
+            "arguments": {}
+          },
+          "save": {
+            "main": "tool_json.main"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "set_side",
+          "method": "tools/call",
+          "params": {
+            "name": "set_lighting",
+            "arguments": {
+              "side": {
+                "effect": "static",
+                "color": "#0044ff",
+                "brightness": 20
+              }
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            },
+            {
+              "backup_count_delta": 1
+            }
+          ]
+        },
+        {
+          "name": "verify_side_and_main",
+          "method": "tools/call",
+          "params": {
+            "name": "get_lighting",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.side.color",
+              "equals": "#0044ff"
+            },
+            {
+              "path": "tool_json.side.brightness",
+              "equals": 20
+            },
+            {
+              "path": "tool_json.main",
+              "equals": "$baseline.main"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_lighting",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-LGT-03",
+      "feature_area": "FA-06",
+      "description": "set_lighting main channel only preserves side channel",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_lighting",
+            "arguments": {}
+          },
+          "save": {
+            "side": "tool_json.side"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "set_main",
+          "method": "tools/call",
+          "params": {
+            "name": "set_lighting",
+            "arguments": {
+              "main": {
+                "brightness": 50,
+                "speed": 2,
+                "color": "#ff8800"
+              }
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_main_and_side",
+          "method": "tools/call",
+          "params": {
+            "name": "get_lighting",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.main.brightness",
+              "equals": 50
+            },
+            {
+              "path": "tool_json.main.speed",
+              "equals": 2
+            },
+            {
+              "path": "tool_json.main.color",
+              "equals": "#ff8800"
+            },
+            {
+              "path": "tool_json.side",
+              "equals": "$baseline.side"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_lighting",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-LGT-04",
+      "feature_area": "FA-06",
+      "description": "set_lighting updates both main and side in a single atomic backup",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "set_both",
+          "method": "tools/call",
+          "params": {
+            "name": "set_lighting",
+            "arguments": {
+              "main": {
+                "brightness": 35
+              },
+              "side": {
+                "brightness": 45
+              }
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            },
+            {
+              "backup_count_delta": 1
+            }
+          ]
+        },
+        {
+          "name": "verify_both",
+          "method": "tools/call",
+          "params": {
+            "name": "get_lighting",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.main.brightness",
+              "equals": 35
+            },
+            {
+              "path": "tool_json.side.brightness",
+              "equals": 45
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_lighting",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-LGT-05",
+      "feature_area": "FA-06",
+      "description": "set_per_key_rgb paints specific keys or fails closed per firmware capability",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://device/info"
+          },
+          "save": {
+            "capabilities": "resource_json.capabilities"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "enter_custom_mode_if_supported",
+          "when": {
+            "path": "$baseline.capabilities.per_key_rgb",
+            "equals": true
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "set_lighting",
+            "arguments": {
+              "main": {
+                "effect": "Custom"
+              }
+            }
+          },
+          "save": {
+            "bak_custom": "tool_json.backup_id"
+          }
+        },
+        {
+          "name": "paint_wasd",
+          "method": "tools/call",
+          "params": {
+            "name": "set_per_key_rgb",
+            "arguments": {
+              "keys": {
+                "W": "#ff0000",
+                "A": "#00ff00",
+                "S": "#0000ff",
+                "D": "#ffffff"
+              },
+              "dry_run": false
+            }
+          },
+          "save": {
+            "bak_pk": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "when": {
+                "path": "$baseline.capabilities.per_key_rgb",
+                "equals": true
+              },
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "when": {
+                "path": "$baseline.capabilities.per_key_rgb",
+                "equals": true
+              },
+              "path": "tool_json.verified",
+              "equals": true
+            },
+            {
+              "when": {
+                "path": "$baseline.capabilities.per_key_rgb",
+                "equals": false
+              },
+              "expect_error": true
+            },
+            {
+              "when": {
+                "path": "$baseline.capabilities.per_key_rgb",
+                "equals": false
+              },
+              "backup_count_delta": 0
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_per_key",
+          "when": {
+            "path": "$bak_pk",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_lighting",
+            "arguments": {
+              "backup_id": "${bak_pk}",
+              "dry_run": false
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "restore_main_effect",
+          "when": {
+            "path": "$bak_custom",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_custom}",
+              "dry_run": false
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-LGT-06",
+      "feature_area": "FA-06",
+      "description": "restore_lighting restores pre-mutation lighting state",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_lighting",
+            "arguments": {}
+          },
+          "save": {
+            "lighting": "tool_json"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "mutate_lighting",
+          "method": "tools/call",
+          "params": {
+            "name": "set_lighting",
+            "arguments": {
+              "side": {
+                "effect": "static",
+                "color": "#224466",
+                "brightness": 25
+              }
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            }
+          ],
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          }
+        },
+        {
+          "name": "restore_lighting_call",
+          "method": "tools/call",
+          "params": {
+            "name": "restore_lighting",
+            "arguments": {
+              "dry_run": false
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_restored",
+          "method": "tools/call",
+          "params": {
+            "name": "get_lighting",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.side",
+              "equals": "$baseline.lighting.side"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_lighting_fallback",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}",
+              "dry_run": false
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SET-01",
+      "feature_area": "FA-07",
+      "description": "get_settings happy path returns sleep timers, reserved byte, and accessory",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "get_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.auto_sleep",
+              "type_is": "bool"
+            },
+            {
+              "path": "tool_json.level1_minutes",
+              "in_range": [
+                5,
+                127
+              ]
+            },
+            {
+              "path": "tool_json.level2_minutes",
+              "in_range": [
+                5,
+                127
+              ]
+            },
+            {
+              "path": "tool_json.reserved_byte",
+              "type_is": "int"
+            },
+            {
+              "path": "tool_json.accessory",
+              "regex": "^(knob|button)$"
+            }
+          ],
+          "assert_mock": [
+            {
+              "path": "tool_json.reserved_byte",
+              "equals": 4
+            },
+            {
+              "path": "tool_json.accessory",
+              "equals": "knob"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SET-02",
+      "feature_area": "FA-07",
+      "description": "update_settings level1_minutes preserves other fields and reserved_byte",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "save": {
+            "settings": "tool_json"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "set_l1_10",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 10
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_readback",
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.level1_minutes",
+              "equals": 10
+            },
+            {
+              "path": "tool_json.auto_sleep",
+              "equals": "$baseline.settings.auto_sleep"
+            },
+            {
+              "path": "tool_json.level2_minutes",
+              "equals": "$baseline.settings.level2_minutes"
+            },
+            {
+              "path": "tool_json.accessory",
+              "equals": "$baseline.settings.accessory"
+            },
+            {
+              "path": "tool_json.reserved_byte",
+              "equals": "$baseline.settings.reserved_byte"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_settings",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SET-03",
+      "feature_area": "FA-07",
+      "description": "update_settings auto_sleep and level2_minutes preserves reserved_byte",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "save": {
+            "reserved": "tool_json.reserved_byte"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "set_sleep_l2",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "auto_sleep": false,
+              "level2_minutes": 30
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_readback",
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.auto_sleep",
+              "equals": false
+            },
+            {
+              "path": "tool_json.level2_minutes",
+              "equals": 30
+            },
+            {
+              "path": "tool_json.reserved_byte",
+              "equals": "$baseline.reserved"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_settings",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SET-04",
+      "feature_area": "FA-07",
+      "description": "update_settings toggles accessory knob -> button -> knob preserving sleep bytes",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "save": {
+            "settings": "tool_json"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "set_button",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "accessory": "button"
+            }
+          },
+          "save": {
+            "bak_orig": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_button",
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.accessory",
+              "equals": "button"
+            },
+            {
+              "path": "tool_json.level1_minutes",
+              "equals": "$baseline.settings.level1_minutes"
+            },
+            {
+              "path": "tool_json.reserved_byte",
+              "equals": "$baseline.settings.reserved_byte"
+            }
+          ]
+        },
+        {
+          "name": "set_knob",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "accessory": "knob"
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_settings",
+          "when": {
+            "path": "$bak_orig",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_orig}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SET-05",
+      "feature_area": "FA-07",
+      "description": "update_settings updates sleep and accessory together in one atomic backup",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "update_both",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 15,
+              "accessory": "button"
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            },
+            {
+              "backup_count_delta": 1
+            }
+          ]
+        },
+        {
+          "name": "verify_both",
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.level1_minutes",
+              "equals": 15
+            },
+            {
+              "path": "tool_json.accessory",
+              "equals": "button"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_settings",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-MAC-01",
+      "feature_area": "FA-08",
+      "description": "list_macros happy path returns 32-slot capacity and 496-action pool metrics",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "list_macros",
+          "method": "tools/call",
+          "params": {
+            "name": "list_macros",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.max_slots",
+              "equals": 32
+            },
+            {
+              "path": "tool_json.max_actions",
+              "equals": 496
+            },
+            {
+              "path": "tool_json.free_actions",
+              "in_range": [
+                0,
+                496
+              ]
+            },
+            {
+              "path": "tool_json.macros",
+              "type_is": "list"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-MAC-02",
+      "feature_area": "FA-08",
+      "description": "upsert_macro with tap and delay_ms populates slot and updates free_actions",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "list_macros",
+            "arguments": {}
+          },
+          "save": {
+            "free_before": "tool_json.free_actions"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "upsert_tap",
+          "method": "tools/call",
+          "params": {
+            "name": "upsert_macro",
+            "arguments": {
+              "macro_id": 10,
+              "steps": [
+                {
+                  "type": "tap",
+                  "key": "A",
+                  "delay_ms": 20
+                }
+              ]
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            },
+            {
+              "path": "tool_json.backup_id",
+              "type_is": "string"
+            }
+          ]
+        },
+        {
+          "name": "verify_listed",
+          "method": "tools/call",
+          "params": {
+            "name": "list_macros",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.macros[*].id",
+              "contains": 10
+            },
+            {
+              "path": "tool_json.free_actions",
+              "lt": "$baseline.free_before"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_macros",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-MAC-03",
+      "feature_area": "FA-08",
+      "description": "upsert_macro with explicit key_down, tap, delay_ms, key_up steps",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "upsert_combo",
+          "method": "tools/call",
+          "params": {
+            "name": "upsert_macro",
+            "arguments": {
+              "macro_id": 11,
+              "steps": [
+                {
+                  "type": "key_down",
+                  "key": "LSHIFT"
+                },
+                {
+                  "type": "tap",
+                  "key": "H"
+                },
+                {
+                  "type": "delay_ms",
+                  "ms": 15
+                },
+                {
+                  "type": "key_up",
+                  "key": "LSHIFT"
+                }
+              ]
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_slot_11",
+          "method": "tools/call",
+          "params": {
+            "name": "list_macros",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.macros[*].id",
+              "contains": 11
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_macros",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-MAC-04",
+      "feature_area": "FA-08",
+      "description": "upsert_macro with text helper and repeat_mode",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "upsert_text_macro",
+          "method": "tools/call",
+          "params": {
+            "name": "upsert_macro",
+            "arguments": {
+              "macro_id": 12,
+              "steps": [
+                {
+                  "type": "text",
+                  "text": "ok"
+                }
+              ],
+              "repeat_mode": "once"
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_slot_12",
+          "method": "tools/call",
+          "params": {
+            "name": "list_macros",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.macros[*].id",
+              "contains": 12
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_macros",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-MAC-05",
+      "feature_area": "FA-08",
+      "description": "delete_macro clears unreferenced slot and reclaims action pool space",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "list_macros",
+            "arguments": {}
+          },
+          "save": {
+            "free_orig": "tool_json.free_actions"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "create_macro_10",
+          "method": "tools/call",
+          "params": {
+            "name": "upsert_macro",
+            "arguments": {
+              "macro_id": 10,
+              "steps": [
+                {
+                  "type": "tap",
+                  "key": "A"
+                }
+              ]
+            }
+          },
+          "save": {
+            "bak_orig": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "delete_macro_10",
+          "method": "tools/call",
+          "params": {
+            "name": "delete_macro",
+            "arguments": {
+              "macro_id": 10,
+              "dry_run": false
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            },
+            {
+              "path": "tool_json.referencing_keys",
+              "len_eq": 0
+            }
+          ]
+        },
+        {
+          "name": "verify_reclaimed",
+          "method": "tools/call",
+          "params": {
+            "name": "list_macros",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.free_actions",
+              "equals": "$baseline.free_orig"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_macros",
+          "when": {
+            "path": "$bak_orig",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_orig}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-BAK-01",
+      "feature_area": "FA-09",
+      "description": "list_backups on clean isolated backup-dir returns empty list",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "list_empty",
+          "method": "tools/call",
+          "params": {
+            "name": "list_backups",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.backups",
+              "len_eq": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-BAK-02",
+      "feature_area": "FA-09",
+      "description": "list_backups returns complete metadata after a settings write",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "write_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 10
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "check_metadata",
+          "method": "tools/call",
+          "params": {
+            "name": "list_backups",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.backups",
+              "len_eq": 1
+            },
+            {
+              "path": "tool_json.backups[0].backup_id",
+              "equals": "${bak_id}"
+            },
+            {
+              "path": "tool_json.backups[0].timestamp",
+              "type_is": "string"
+            },
+            {
+              "path": "tool_json.backups[0].category",
+              "equals": "settings"
+            },
+            {
+              "path": "tool_json.backups[0].firmware_version",
+              "type_is": "string"
+            },
+            {
+              "path": "tool_json.backups[0].os_mode",
+              "type_is": "string"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_settings",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-BAK-03",
+      "feature_area": "FA-09",
+      "description": "restore_backup roundtrips settings exactly back to pre-mutation state",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "save": {
+            "orig_settings": "tool_json"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "mutate_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 13
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "restore_backup",
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}",
+              "dry_run": false
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_exact_match",
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json",
+              "equals": "$baseline.orig_settings"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_settings_fallback",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}",
+              "dry_run": false
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-BAK-04",
+      "feature_area": "FA-09",
+      "description": "restore_backup with dry_run: true previews diff without mutating state",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "mutate_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 14
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "dry_run_restore",
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}",
+              "dry_run": true
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": false
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": false
+            },
+            {
+              "path": "tool_json.diff",
+              "len_gte": 1
+            },
+            {
+              "backup_count_delta": 0
+            }
+          ]
+        },
+        {
+          "name": "verify_still_mutated",
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.level1_minutes",
+              "equals": 14
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_settings",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-BAK-05",
+      "feature_area": "FA-09",
+      "description": "list_backups matches nuphy://backups/index across multiple categories",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "write_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 16
+            }
+          },
+          "save": {
+            "bak_set": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "write_lighting",
+          "method": "tools/call",
+          "params": {
+            "name": "set_lighting",
+            "arguments": {
+              "side": {
+                "brightness": 33
+              }
+            }
+          },
+          "save": {
+            "bak_lgt": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "read_list_backups",
+          "method": "tools/call",
+          "params": {
+            "name": "list_backups",
+            "arguments": {}
+          },
+          "save": {
+            "tool_backups": "tool_json.backups"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.backups",
+              "len_eq": 2
+            }
+          ]
+        },
+        {
+          "name": "read_resource_index",
+          "method": "resources/read",
+          "params": {
+            "uri": "nuphy://backups/index"
+          },
+          "assert_common": [
+            {
+              "path": "resource_json.backups",
+              "equals": "${tool_backups}"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_lighting",
+          "when": {
+            "path": "$bak_lgt",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_lgt}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "restore_settings",
+          "when": {
+            "path": "$bak_set",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_set}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SAF-01",
+      "feature_area": "FA-10",
+      "description": "dry_run: true has zero backups and zero writes across all write tools",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "dry_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 21,
+              "dry_run": true
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": false
+            },
+            {
+              "path": "tool_json.backup_id",
+              "equals": null
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": false
+            },
+            {
+              "path": "tool_json.diff",
+              "len_gte": 1
+            },
+            {
+              "backup_count_delta": 0
+            }
+          ]
+        },
+        {
+          "name": "dry_lighting",
+          "method": "tools/call",
+          "params": {
+            "name": "set_lighting",
+            "arguments": {
+              "side": {
+                "color": "#112233"
+              },
+              "dry_run": true
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": false
+            },
+            {
+              "path": "tool_json.backup_id",
+              "equals": null
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": false
+            },
+            {
+              "path": "tool_json.diff",
+              "len_gte": 1
+            },
+            {
+              "backup_count_delta": 0
+            }
+          ]
+        },
+        {
+          "name": "dry_keymap",
+          "method": "tools/call",
+          "params": {
+            "name": "update_keymap",
+            "arguments": {
+              "changes": [
+                {
+                  "layer": "mac.fn3",
+                  "key": "F12",
+                  "action": "MUTE"
+                }
+              ],
+              "dry_run": true
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": false
+            },
+            {
+              "path": "tool_json.backup_id",
+              "equals": null
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": false
+            },
+            {
+              "path": "tool_json.diff",
+              "len_gte": 1
+            },
+            {
+              "backup_count_delta": 0
+            }
+          ]
+        },
+        {
+          "name": "dry_macro",
+          "method": "tools/call",
+          "params": {
+            "name": "upsert_macro",
+            "arguments": {
+              "macro_id": 15,
+              "steps": [
+                {
+                  "type": "tap",
+                  "key": "A"
+                }
+              ],
+              "dry_run": true
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": false
+            },
+            {
+              "path": "tool_json.backup_id",
+              "equals": null
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": false
+            },
+            {
+              "path": "tool_json.diff",
+              "len_gte": 1
+            },
+            {
+              "backup_count_delta": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SAF-02",
+      "feature_area": "FA-10",
+      "description": "Idempotent unchanged write is a no-op with zero backups",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "save": {
+            "cur_l1": "tool_json.level1_minutes"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "noop_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": "$baseline.cur_l1",
+              "dry_run": false
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": false
+            },
+            {
+              "path": "tool_json.backup_id",
+              "equals": null
+            },
+            {
+              "path": "tool_json.diff",
+              "len_eq": 0
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            },
+            {
+              "backup_count_delta": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SAF-03",
+      "feature_area": "FA-10",
+      "description": "Atomic backup store leaves zero temporary files on disk",
+      "type": "mcp_session",
+      "modes": [
+        "mock"
+      ],
+      "steps": [
+        {
+          "name": "write_settings",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 17
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "backup_count_delta": 1
+            },
+            {
+              "no_temp_files_in_backup_dir": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SAF-04",
+      "feature_area": "FA-10",
+      "description": "Reserved sleep byte 3 (0x04) preserved across settings mutations",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "save": {
+            "reserved": "tool_json.reserved_byte"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "mutate_sleep",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 11,
+              "auto_sleep": false
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_reserved_preserved",
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.reserved_byte",
+              "equals": "$baseline.reserved"
+            }
+          ],
+          "assert_mock": [
+            {
+              "path": "tool_json.reserved_byte",
+              "equals": 4
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_settings",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SAF-05",
+      "feature_area": "FA-10",
+      "description": "Untouched lighting channel and decorative bytes preserved on side update",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_lighting",
+            "arguments": {}
+          },
+          "save": {
+            "lighting": "tool_json"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "mutate_side_color",
+          "method": "tools/call",
+          "params": {
+            "name": "set_lighting",
+            "arguments": {
+              "side": {
+                "color": "#336699"
+              }
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "verify_untouched_main",
+          "method": "tools/call",
+          "params": {
+            "name": "get_lighting",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.side.color",
+              "equals": "#336699"
+            },
+            {
+              "path": "tool_json.main",
+              "equals": "$baseline.lighting.main"
+            },
+            {
+              "path": "tool_json.byte_len",
+              "equals": "$baseline.lighting.byte_len"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_lighting",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SAF-06",
+      "feature_area": "FA-10",
+      "description": "Untouched keymap slots and layers remain unaltered on single-key remap",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "capture": [
+        {
+          "method": "tools/call",
+          "params": {
+            "name": "get_keymap",
+            "arguments": {
+              "layer": "windows.base"
+            }
+          },
+          "save": {
+            "win_base": "tool_json.keys"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "name": "remap_one_key",
+          "method": "tools/call",
+          "params": {
+            "name": "update_keymap",
+            "arguments": {
+              "changes": [
+                {
+                  "layer": "mac.fn3",
+                  "key": "F12",
+                  "action": "MUTE"
+                }
+              ]
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.diff",
+              "len_eq": 1
+            }
+          ]
+        },
+        {
+          "name": "verify_other_layer_untouched",
+          "method": "tools/call",
+          "params": {
+            "name": "get_keymap",
+            "arguments": {
+              "layer": "windows.base"
+            }
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.keys",
+              "equals": "$baseline.win_base"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_keymap",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-SAF-07",
+      "feature_area": "FA-10",
+      "description": "Read-back verification field matches subsequent independent state read",
+      "type": "mcp_session",
+      "modes": [
+        "mock",
+        "live"
+      ],
+      "steps": [
+        {
+          "name": "apply_write",
+          "method": "tools/call",
+          "params": {
+            "name": "update_settings",
+            "arguments": {
+              "level1_minutes": 22
+            }
+          },
+          "save": {
+            "bak_id": "tool_json.backup_id",
+            "expected_after": "tool_json.diff[0].after"
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "name": "independent_read",
+          "method": "tools/call",
+          "params": {
+            "name": "get_settings",
+            "arguments": {}
+          },
+          "assert_common": [
+            {
+              "path": "tool_json.level1_minutes",
+              "equals": "${expected_after}"
+            }
+          ]
+        }
+      ],
+      "teardown": [
+        {
+          "name": "restore_settings",
+          "when": {
+            "path": "$bak_id",
+            "type_is": "string"
+          },
+          "method": "tools/call",
+          "params": {
+            "name": "restore_backup",
+            "arguments": {
+              "backup_id": "${bak_id}"
+            }
+          },
+          "assert_common": [
+            {
+              "expect_error": false
+            },
+            {
+              "path": "tool_json.applied",
+              "equals": true
+            },
+            {
+              "path": "tool_json.verified",
+              "equals": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

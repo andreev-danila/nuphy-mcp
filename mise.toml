@@ -1,0 +1,23 @@
+[tasks.fmt]
+description = "Format all Rust code"
+run = "cargo fmt --all"
+
+[tasks.fmt-check]
+description = "Check Rust formatting without modifying files"
+run = "cargo fmt --all -- --check"
+
+[tasks.lint]
+description = "Run clippy across all targets and features"
+run = "cargo clippy --all-targets --all-features -- -D warnings"
+
+[tasks.test]
+description = "Run unit and integration tests"
+run = "cargo test --all-targets --all-features"
+
+[tasks.check]
+description = "Run formatting, lint, and test checks"
+depends = ["fmt-check", "lint", "test"]
+
+[tasks.probe]
+description = "Run read-only live USB HID probe against connected Air75 V3"
+run = "cargo run -- probe"
