@@ -8,6 +8,15 @@ A standalone, safe-Rust [Model Context Protocol (MCP)](https://modelcontextproto
 
 Configure keymaps, Mac/Windows layers, rotary knob bindings, RGB lighting, per-key RGB, sleep timers, knob/button accessory mode, and onboard macros through any MCP-compatible AI agent or chat client—with no dependency on `drive.nuphy.io`, browser WebHID prompts, or external CLI tools.
 
+<p align="center">
+  <a href="assets/demo.mp4">
+    <img src="assets/demo.gif" alt="nuphy-mcp demo: AI agent changing NuPhy Air75 V3 RGB backlight over USB HID" width="100%" />
+  </a>
+</p>
+<p align="center">
+  <sub><a href="assets/demo.mp4">Watch full 1080p 60fps MP4 with audio</a></sub>
+</p>
+
 ---
 
 ## Features
